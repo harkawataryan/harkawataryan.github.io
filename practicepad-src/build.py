@@ -708,7 +708,7 @@ def run_only(p):
 
 
 def main():
-    import bank_a, bank_b, bank_c, bank_db, java_starters
+    import bank_a, bank_b, bank_c, bank_db, bank_ta, java_starters
     legacy = {P["id"]: run_only(generic(P)) for P in problems.ALL}
     legacy["watchlist"] = run_only(watchlist())
     _wst = dict(legacy["watchlist"]["starters"])
@@ -741,13 +741,17 @@ def main():
         ("Experimental onsite formats", bank(bank_c.TIER4)),
         ("Unverified reports", bank(bank_c.TIER5)),
     ]
-    # Problem sets in the top bar: Jane Street (everything above) and Databricks.
+    # Problem sets in the top bar: Jane Street (everything above), Databricks and Together AI.
     db_groups = [
         ("Most reported: do these first", [dict(p, starters=plain_starters()) for p in bank(bank_db.DATABRICKS)]),
         ("Also reported", [dict(p, starters=plain_starters()) for p in bank(bank_db.DATABRICKS_MORE)]),
     ]
+    ta_groups = [
+        ("Reported questions", [dict(p, fnames={}, javaClass="Solution", starters=bank_ta.STARTERS[p["id"]])
+                                for p in bank_ta.TOGETHER]),
+    ]
     probs = []
-    for company, gs in (("js", groups), ("db", db_groups)):
+    for company, gs in (("js", groups), ("db", db_groups), ("ta", ta_groups)):
         for label, ps in gs:
             for p in ps:
                 p["group"] = label

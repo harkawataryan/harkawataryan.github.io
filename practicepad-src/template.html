@@ -58,6 +58,7 @@ body.resizing{cursor:col-resize;user-select:none}
     <select class="lang" id="track" aria-label="Problem set">
       <option value="js">Jane Street</option>
       <option value="db">Databricks</option>
+      <option value="ta">Together AI</option>
     </select>
     <select class="picker" id="problem" aria-label="Problem"></select>
     <select class="lang" id="lang" aria-label="Language">
@@ -259,6 +260,7 @@ body.resizing{cursor:col-resize;user-select:none}
   const TRACKS = {
     js: { name: "Jane Street", sub: "Jane Street SWE Intern · Question bank, in priority order" },
     db: { name: "Databricks", sub: "Databricks SWE Intern practice" },
+    ta: { name: "Together AI", sub: "Together AI SWE · CoderPad, revealed in stages" },
   };
   const trackOf = (p) => (p.company in TRACKS ? p.company : "js");
   let track = LS.get("pad2.track", "js");
