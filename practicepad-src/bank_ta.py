@@ -6,6 +6,25 @@ reports; each entry's starters are the stub the report says you're handed.
 """
 from bank_a import P, q
 
+
+def _doc(statement, signature, examples, constraints):
+    """FastPrep-style statement: Problem statement, Function, Examples, Constraints."""
+    ex = "".join(
+        f'<div class="fp-ex"><div class="fp-exh">Example {i}</div>'
+        f'<div><b>Input:</b> <code>{inp}</code></div>'
+        f'<div><b>Output:</b> <code>{out}</code></div>'
+        + (f'<div><b>Explanation:</b> {why}</div>' if why else "") + "</div>"
+        for i, (inp, out, why) in enumerate(examples, 1))
+    cons = "".join(f"<li>{c}</li>" for c in constraints)
+    return (f'<div class="fp"><h3>Problem statement</h3>{statement}'
+            f'<h3>Function</h3><pre class="fp-sig">{signature}</pre>'
+            f'<h3>Examples</h3>{ex}<h3>Constraints</h3><ul>{cons}</ul></div>')
+
+
+def _with_doc(p, doc):
+    """One part holding the whole statement (the interviewer chat reads parts)."""
+    return dict(p, doc=doc, parts=[dict(title="Problem", body=doc, discussion=False)])
+
 PARTITIONS = P(
     "ta-balanced-partitions", "Balanced File Partitions",
     "Rebuild lines from arbitrary chunks → split into balanced parts",
@@ -189,145 +208,189 @@ new pod needs 3;  delete gone
 <p><b>Cost:</b> worst case is exponential, O(N<sup>D</sup>) for N remaining nodes and D displaced pods. That's acceptable only because D ≤ 10. It's bin packing, which is NP-hard, so say why an exact search is justified here and what you'd do at scale: a greedy heuristic such as best-fit decreasing, accepting that it can fail when an assignment exists.</p>""",
 )
 
+
+PARTITIONS = _with_doc(PARTITIONS, _doc(
+    """<p>A text file arrives through an iterator as the ordered string chunks <code>chunks</code>. Chunk boundaries are arbitrary and may fall in the middle of a line. Split the logical file into exactly <code>partCount</code> consecutive parts.</p>
+<ul>
+<li>A newline character ends a line and isn't part of that line's text.</li>
+<li>A final nonempty suffix without a newline is also a line.</li>
+<li>A trailing newline doesn't create an extra empty line.</li>
+<li>No line may be split between parts.</li>
+<li>The numbers of lines in any two parts differ by at most one. Earlier parts get the extra lines.</li>
+<li>Each part is its lines joined with <code>\\n</code>. Empty parts are empty strings.</li>
+</ul>""",
+    "splitFileIntoBalancedParts(chunks: String[], partCount: int) → String[]",
+    [('chunks = ["alpha\\nbe", "ta\\ngamma\\n"], partCount = 2', '["alpha\\nbeta", "gamma"]',
+      "The middle line crosses a chunk boundary. The file has three complete lines, split as two and one."),
+     ('chunks = ["a\\nb"], partCount = 4', '["a", "b", "", ""]',
+      "Two lines across four parts, so the last two parts are empty strings.")],
+    ["1 ≤ <code>chunks.length</code> ≤ 100,000",
+     "Total input length ≤ 1,000,000 characters",
+     "1 ≤ <code>partCount</code> ≤ 100,000",
+     "The input contains no <code>\\r</code> characters."]))
+
+TIME_MAP = _with_doc(TIME_MAP, _doc(
+    """<p>Process a finite list of operations on an initially empty store. Each key can hold values at non-negative integer timestamps. Operations run in the order given, but timestamps may arrive in any order.</p>
+<ul>
+<li><code>["SET", key, timestamp, value]</code> stores <code>value</code> for <code>key</code> at <code>timestamp</code>. A value at the same key and exact timestamp is replaced. No output.</li>
+<li><code>["GET", key, timestamp]</code> returns the value at the greatest stored timestamp ≤ the query timestamp, or the empty string if there isn't one.</li>
+</ul>
+<p>Return the GET results in the order they occur.</p>""",
+    "timeMap(operations: String[][]) → String[]",
+    [('[["SET","model","4","v1"],["SET","model","9","v2"],["GET","model","7"],["GET","model","9"]]', '["v1","v2"]',
+      "The query at 7 uses the entry at 4. The query at 9 matches exactly."),
+     ('[["SET","k","10","late"],["SET","k","2","early"],["GET","k","5"],["GET","missing","99"]]', '["early",""]',
+      "Out-of-order timestamps are stored normally. An unknown key returns the empty string."),
+     ('[["SET","a","3","old"],["SET","a","3","new"],["GET","a","3"]]', '["new"]',
+      "The later SET replaces the value at the same key and timestamp.")],
+    ["1 ≤ <code>operations.length</code> ≤ 10<sup>4</sup>",
+     "Each row is a valid SET or GET in the format above.",
+     "Keys and values are 1 to 30 printable ASCII characters.",
+     "0 ≤ <code>timestamp</code> ≤ 10<sup>9</sup>"]))
+
+GPU_DRAIN = _with_doc(GPU_DRAIN, _doc(
+    """<p>You manage a cluster of GPU nodes. Node <code>i</code> is named <code>nodeNames[i]</code> and has <code>nodeGpus[i]</code> GPUs in total. Pod <code>j</code> is named <code>podNames[j]</code>, needs <code>podGpuRequirements[j]</code> GPUs, and runs on node <code>podNodeIndices[j]</code>.</p>
+<ol>
+<li><b>Capacity check:</b> before any deletion, find every node whose free GPUs (total minus its pods' usage) can fit a new pod needing <code>newPodRequiredGpus</code>.</li>
+<li><b>Drain:</b> delete the node named <code>deleteNodeName</code>. Its pods must be placed on the remaining nodes. Pods already on remaining nodes don't move.</li>
+</ol>
+<p>Rescheduling rules:</p>
+<ul>
+<li>If any assignment that fits every node's capacity exists, rescheduling must succeed. A greedy dead end doesn't prove it's impossible.</li>
+<li>Place displaced pods in descending order of GPUs needed, breaking ties by input order.</li>
+<li>For each pod, try remaining nodes in input order. Use the first complete assignment found.</li>
+</ul>
+<p>Return exactly two rows:</p>
+<ol>
+<li><code>"nodeName:freeGpus"</code> for each node that fits the new pod before deletion, in node input order.</li>
+<li><code>"podName:nodeName"</code> for each displaced pod, in original pod order, or exactly <code>["IMPOSSIBLE"]</code> if no assignment exists.</li>
+</ol>""",
+    "analyzeGpuCluster(nodeNames: String[], nodeGpus: int[],\n                  podNodeIndices: int[], podNames: String[],\n                  podGpuRequirements: int[], newPodRequiredGpus: int,\n                  deleteNodeName: String) → List&lt;List&lt;String&gt;&gt;",
+    [('nodeNames = ["node-1".."node-5"], nodeGpus = [8,8,8,8,8], podNodeIndices = [0,0,1,1,2,3,3], podNames = ["pod-a".."pod-g"], podGpuRequirements = [2,4,4,4,4,2,2], newPodRequiredGpus = 2, deleteNodeName = "node-2"',
+      '[["node-1:2","node-3:4","node-4:4","node-5:8"],["pod-c:node-3","pod-d:node-4"]]',
+      "Free GPUs before deletion are 2, 0, 4, 4, 8, so every node except node-2 fits the new pod. Deleting node-2 displaces two 4-GPU pods."),
+     ('nodeNames = ["node-a","node-b","node-gone"], nodeGpus = [8,6,14], podNodeIndices = [2,2,2], podNames = ["pod-big","pod-left","pod-right"], podGpuRequirements = [6,4,4], newPodRequiredGpus = 7, deleteNodeName = "node-gone"',
+      '[["node-a:8"],["pod-big:node-b","pod-left:node-a","pod-right:node-a"]]',
+      "Putting the 6-GPU pod on node-a first strands a 4-GPU pod, so the search backtracks and puts it on node-b."),
+     ('nodeNames = ["left","right","gone"], nodeGpus = [3,3,4], podNodeIndices = [2], podNames = ["wide"], podGpuRequirements = [4], newPodRequiredGpus = 3, deleteNodeName = "gone"',
+      '[["left:3","right:3"],["IMPOSSIBLE"]]',
+      "Both remaining nodes fit the 3-GPU check, but neither fits the displaced 4-GPU pod.")],
+    ["1 ≤ <code>nodeNames.length</code> ≤ 12; node names are unique.",
+     "Each node has 1 to 64 GPUs; each pod needs 1 to 64.",
+     "At most 60 pods; pod names are unique.",
+     "Current usage never exceeds a node's capacity.",
+     "<code>deleteNodeName</code> matches exactly one node, which runs at most 10 pods.",
+     "1 ≤ <code>newPodRequiredGpus</code> ≤ 64"]))
+
 TOGETHER = [PARTITIONS, TIME_MAP, GPU_DRAIN]
 
 
-# Starters: the stub each report says you're handed, plus a main that runs Example 1.
+# Starters: the stub each report gives you, plus a main that runs Example 1.
 def _starters():
     S = {}
     S["ta-balanced-partitions"] = {
-        "python": '''def split_file_into_balanced_parts(chunks, part_count):
+        "python": """def split_file_into_balanced_parts(chunks, part_count):
+    # Write your solution here.
     pass
 
 
-if __name__ == "__main__":
-    print(split_file_into_balanced_parts(["alpha\\nbe", "ta\\ngamma\\n"], 2))
-''',
-        "javascript": '''function splitFileIntoBalancedParts(chunks, partCount) {
+print(split_file_into_balanced_parts(["alpha\\nbe", "ta\\ngamma\\n"], 2))
+""",
+        "javascript": """function splitFileIntoBalancedParts(chunks, partCount) {
+  // Write your solution here.
 }
 
-console.log(JSON.stringify(
-  splitFileIntoBalancedParts(["alpha\\nbe", "ta\\ngamma\\n"], 2)));
-''',
-        "java": '''import java.util.*;
+console.log(splitFileIntoBalancedParts(["alpha\\nbe", "ta\\ngamma\\n"], 2));
+""",
+        "java": """import java.util.*;
 
 public class Solution {
-    public String[] splitFileIntoBalancedParts(String[] chunks,
-                                               int partCount) {
+    public String[] splitFileIntoBalancedParts(String[] chunks, int partCount) {
+        // Write your solution here.
         return new String[0];
     }
 
     public static void main(String[] args) {
-        String[] out = new Solution().splitFileIntoBalancedParts(
-            new String[]{"alpha\\nbe", "ta\\ngamma\\n"}, 2);
-        for (String s : out) {
-            System.out.println("[" + s.replace("\\n", "\\\\n") + "]");
-        }
+        String[] chunks = {"alpha\\nbe", "ta\\ngamma\\n"};
+        String[] out = new Solution().splitFileIntoBalancedParts(chunks, 2);
+        for (String part : out) System.out.println("[" + part + "]");
     }
 }
-''',
+""",
     }
     S["ta-time-map"] = {
-        "python": '''def time_map(operations):
+        "python": """def time_map(operations):
+    # Write your solution here.
     pass
 
 
-if __name__ == "__main__":
-    print(time_map([
-        ["SET", "model", "4", "v1"],
-        ["SET", "model", "9", "v2"],
-        ["GET", "model", "7"],
-        ["GET", "model", "9"],
-    ]))
-''',
-        "javascript": '''function timeMap(operations) {
+print(time_map([["SET", "model", "4", "v1"], ["SET", "model", "9", "v2"],
+                ["GET", "model", "7"], ["GET", "model", "9"]]))
+""",
+        "javascript": """function timeMap(operations) {
+  // Write your solution here.
 }
 
-console.log(JSON.stringify(timeMap([
-  ["SET", "model", "4", "v1"],
-  ["SET", "model", "9", "v2"],
-  ["GET", "model", "7"],
-  ["GET", "model", "9"],
-])));
-''',
-        "java": '''import java.util.*;
+console.log(timeMap([["SET", "model", "4", "v1"], ["SET", "model", "9", "v2"],
+                     ["GET", "model", "7"], ["GET", "model", "9"]]));
+""",
+        "java": """import java.util.*;
 
 public class Solution {
     public String[] timeMap(String[][] operations) {
+        // Write your solution here.
         return new String[0];
     }
 
     public static void main(String[] args) {
-        String[][] ops = {
-            {"SET", "model", "4", "v1"},
-            {"SET", "model", "9", "v2"},
-            {"GET", "model", "7"},
-            {"GET", "model", "9"},
-        };
+        String[][] ops = {{"SET", "model", "4", "v1"}, {"SET", "model", "9", "v2"},
+                          {"GET", "model", "7"}, {"GET", "model", "9"}};
         System.out.println(Arrays.toString(new Solution().timeMap(ops)));
     }
 }
-''',
+""",
     }
     S["ta-gpu-drain"] = {
-        "python": '''def analyze_gpu_cluster(node_names, node_gpus, pod_node_indices,
-                        pod_names, pod_gpu_requirements,
-                        new_pod_required_gpus, delete_node_name):
+        "python": """def analyze_gpu_cluster(node_names, node_gpus, pod_node_indices, pod_names,
+                        pod_gpu_requirements, new_pod_required_gpus, delete_node_name):
+    # Write your code here.
     pass
 
 
-if __name__ == "__main__":
-    print(analyze_gpu_cluster(
-        ["node-1", "node-2", "node-3", "node-4", "node-5"],
-        [8, 8, 8, 8, 8],
-        [0, 0, 1, 1, 2, 3, 3],
-        ["pod-a", "pod-b", "pod-c", "pod-d",
-         "pod-e", "pod-f", "pod-g"],
-        [2, 4, 4, 4, 4, 2, 2],
-        2,
-        "node-2",
-    ))
-''',
-        "javascript": '''function analyzeGpuCluster(nodeNames, nodeGpus, podNodeIndices,
-                           podNames, podGpuRequirements,
-                           newPodRequiredGpus, deleteNodeName) {
+print(analyze_gpu_cluster(
+    ["node-1", "node-2", "node-3", "node-4", "node-5"], [8, 8, 8, 8, 8],
+    [0, 0, 1, 1, 2, 3, 3], ["pod-a", "pod-b", "pod-c", "pod-d", "pod-e", "pod-f", "pod-g"],
+    [2, 4, 4, 4, 4, 2, 2], 2, "node-2"))
+""",
+        "javascript": """function analyzeGpuCluster(nodeNames, nodeGpus, podNodeIndices, podNames,
+                           podGpuRequirements, newPodRequiredGpus, deleteNodeName) {
+  // Write your code here.
 }
 
 console.log(JSON.stringify(analyzeGpuCluster(
-  ["node-1", "node-2", "node-3", "node-4", "node-5"],
-  [8, 8, 8, 8, 8],
-  [0, 0, 1, 1, 2, 3, 3],
-  ["pod-a", "pod-b", "pod-c", "pod-d",
-   "pod-e", "pod-f", "pod-g"],
-  [2, 4, 4, 4, 4, 2, 2],
-  2,
-  "node-2")));
-''',
-        "java": '''import java.util.*;
+  ["node-1", "node-2", "node-3", "node-4", "node-5"], [8, 8, 8, 8, 8],
+  [0, 0, 1, 1, 2, 3, 3], ["pod-a", "pod-b", "pod-c", "pod-d", "pod-e", "pod-f", "pod-g"],
+  [2, 4, 4, 4, 4, 2, 2], 2, "node-2")));
+""",
+        "java": """import java.util.*;
 
 public class Solution {
-    public List<List<String>> analyzeGpuCluster(
-            String[] nodeNames, int[] nodeGpus,
-            int[] podNodeIndices, String[] podNames,
-            int[] podGpuRequirements,
-            int newPodRequiredGpus, String deleteNodeName) {
+    public List<List<String>> analyzeGpuCluster(String[] nodeNames, int[] nodeGpus, int[] podNodeIndices, String[] podNames, int[] podGpuRequirements, int newPodRequiredGpus, String deleteNodeName) {
+        // Write your code here.
         return new ArrayList<>();
     }
 
     public static void main(String[] args) {
         System.out.println(new Solution().analyzeGpuCluster(
-            new String[]{"node-1", "node-2", "node-3",
-                         "node-4", "node-5"},
+            new String[]{"node-1", "node-2", "node-3", "node-4", "node-5"},
             new int[]{8, 8, 8, 8, 8},
             new int[]{0, 0, 1, 1, 2, 3, 3},
-            new String[]{"pod-a", "pod-b", "pod-c", "pod-d",
-                         "pod-e", "pod-f", "pod-g"},
+            new String[]{"pod-a", "pod-b", "pod-c", "pod-d", "pod-e", "pod-f", "pod-g"},
             new int[]{2, 4, 4, 4, 4, 2, 2},
-            2,
-            "node-2"));
+            2, "node-2"));
     }
 }
-''',
+""",
     }
     return S
 

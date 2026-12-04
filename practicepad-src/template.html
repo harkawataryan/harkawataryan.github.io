@@ -49,6 +49,15 @@ body.resizing{cursor:col-resize;user-select:none}
 .chatin{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel);align-items:flex-end}
 .chatin textarea{flex:1;font:inherit;color:var(--fg);background:var(--panel-2);border:1px solid var(--line-strong);border-radius:6px;padding:7px 9px;resize:none;min-height:38px;max-height:160px;overflow-y:auto;scrollbar-width:none}
 .chatnote{font-size:11.5px;color:var(--faint);padding:0 14px 8px;background:var(--panel)}
+.fp h3{font-size:17px;margin:22px 0 10px;color:var(--fg);text-transform:none;letter-spacing:normal;font-weight:700}
+.fp p,.fp li{line-height:1.65}
+.fp ul,.fp ol{padding-left:22px;margin:8px 0}
+.fp li{margin:6px 0}
+.fp code{background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:.92em}
+.fp .fp-sig{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;margin:0}
+.fp .fp-ex{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:0 0 12px;line-height:1.7;overflow-wrap:anywhere}
+.fp .fp-ex code{background:none;border:0;padding:0}
+.fp .fp-exh{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -304,6 +313,10 @@ body.resizing{cursor:col-resize;user-select:none}
   function renderQuestion() {
     const q = $("#tab-q");
     const nCode = P.parts.filter((p) => !p.discussion).length;
+    if (P.doc) {   // FastPrep-style: just the statement, no parts or meta
+      q.innerHTML = `<h2>${escHtml(P.title)}</h2>` + P.doc;
+      return;
+    }
     const list = inTrack(), idx = list.indexOf(P), prev = list[idx - 1], next = list[idx + 1];
     let html = `<div class="probnav"><button class="btn sm ghost" data-pick="${prev ? prev.id : ""}" ${prev ? "" : "disabled"}>← Prev</button><span class="grp">#${idx + 1} of ${list.length} · ${escHtml(P.group)}</span><button class="btn sm ghost" data-pick="${next ? next.id : ""}" ${next ? "" : "disabled"}>Next →</button></div>`;
     const nTalk = P.parts.length - nCode;
@@ -939,6 +952,8 @@ Style: short, plain, conversational, 1 to 4 sentences usually. No headers, no bu
     document.title = P.title + " · Practice Pad";
     maxPart = LS.get(key("maxPart"), 1);
     renderQuestion(); renderInterviewer(); renderChecks(); renderSolutionLock(); loadCode();
+    ["i", "r"].forEach((k) => { document.querySelector('.tab[data-tab="' + k + '"]').hidden = !!P.doc; });
+    if (P.doc && document.querySelector('.tab[aria-selected="true"]').hidden) document.querySelector('.tab[data-tab="q"]').click();
     lastRun = null; renderChat();
     outEl.innerHTML = '<span class="dim">Nothing yet.</span>';
     statusEl.textContent = "Press Run to run your code."; statusEl.className = "status";
