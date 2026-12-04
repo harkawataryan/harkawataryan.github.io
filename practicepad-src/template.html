@@ -58,6 +58,13 @@ body.resizing{cursor:col-resize;user-select:none}
 .fp .fp-ex{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:0 0 12px;line-height:1.7;overflow-wrap:anywhere}
 .fp .fp-ex code{background:none;border:0;padding:0}
 .fp .fp-exh{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.fp .api{white-space:pre-wrap;overflow-wrap:anywhere}
+.fp pre.treebox,.fp .api{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;font-size:13px;line-height:1.6}
+.fp p{max-width:none}
+.fp ul,.fp ol{max-width:none}
+.fp .fp-note{font-size:12px;font-weight:500;color:var(--muted)}
+.fp .fp-show{color:var(--info);font-size:13.5px;padding:0;margin:0 0 6px}
+.fp .fp-show:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -91,8 +98,8 @@ body.resizing{cursor:col-resize;user-select:none}
     <aside class="rail">
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" aria-selected="true" data-tab="q">Question</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="i">Interviewer</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="r">Rubric <span class="pill" id="rscore">0/10</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="i" hidden>Interviewer</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="r" hidden>Rubric <span class="pill" id="rscore">0/10</span></button>
         <button class="tab" role="tab" aria-selected="false" data-tab="s">Solution</button>
       </div>
 
@@ -317,20 +324,17 @@ body.resizing{cursor:col-resize;user-select:none}
       q.innerHTML = `<h2>${escHtml(P.title)}</h2>` + P.doc;
       return;
     }
-    const list = inTrack(), idx = list.indexOf(P), prev = list[idx - 1], next = list[idx + 1];
-    let html = `<div class="probnav"><button class="btn sm ghost" data-pick="${prev ? prev.id : ""}" ${prev ? "" : "disabled"}>← Prev</button><span class="grp">#${idx + 1} of ${list.length} · ${escHtml(P.group)}</span><button class="btn sm ghost" data-pick="${next ? next.id : ""}" ${next ? "" : "disabled"}>Next →</button></div>`;
-    const nTalk = P.parts.length - nCode;
-    html += `<h2>${escHtml(P.title)}</h2><div class="meta">${escHtml(P.tagline)}. ${nCode} coding part${nCode === 1 ? "" : "s"}${nTalk ? " and a discussion part" : ""}; open each part when you're done with the last. Budget: 45 minutes.</div>`;
-    html += `<div class="source">${escHtml(P.source)}</div>`;
-    html += P.intro;
+    // Same plain layout as the FastPrep-style problems: statement first, then each part as a section.
+    const plain = (h) => h.replace(/<div class="quote"><span class="who">[^<]*<\/span>([\s\S]*?)<\/div>/g, "<p>$1</p>");
+    let html = `<h2>${escHtml(P.title)}</h2><div class="fp"><h3>Problem statement</h3>${plain(P.intro)}`;
+    const multi = P.parts.length > 1;
     P.parts.forEach((part, idx) => {
       const n = idx + 1, unlocked = n === 1 || maxPart >= n;
-      const tags = (part.discussion ? '<span class="tag talk">no code</span>' : '<span class="tag">code</span>') + (part.tag === "extension" ? '<span class="tag ext">extension</span>' : "");
-      html += `<div class="part${unlocked ? "" : " locked"}" id="part${n}"><div class="ph"><h4>Part ${n} · ${escHtml(part.title)}</h4>${tags}</div>`;
-      if (unlocked) html += `<div class="body">${fmtBody(part.body, part)}</div>`;
-      else html += `<div class="lockmsg">Finish Part ${n - 1} first. <button class="btn sm" data-unlock="${n}">Interviewer: show me Part ${n}</button></div>`;
-      html += "</div>";
+      if (multi) html += `<h3>${multi ? "Part " + n + " · " : ""}${escHtml(part.title)}${part.discussion ? ' <span class="fp-note">discussion</span>' : ""}</h3>`;
+      if (unlocked) html += plain(fmtBody(part.body, part));
+      else html += `<button class="fp-show" data-unlock="${n}">Show part ${n}</button>`;
     });
+    html += "</div>";
     q.innerHTML = html;
     q.querySelectorAll("[data-unlock]").forEach((b) => b.addEventListener("click", () => {
       maxPart = Math.max(maxPart, +b.dataset.unlock); LS.set(key("maxPart"), maxPart); renderQuestion();
@@ -952,8 +956,7 @@ Style: short, plain, conversational, 1 to 4 sentences usually. No headers, no bu
     document.title = P.title + " · Practice Pad";
     maxPart = LS.get(key("maxPart"), 1);
     renderQuestion(); renderInterviewer(); renderChecks(); renderSolutionLock(); loadCode();
-    ["i", "r"].forEach((k) => { document.querySelector('.tab[data-tab="' + k + '"]').hidden = !!P.doc; });
-    if (P.doc && document.querySelector('.tab[aria-selected="true"]').hidden) document.querySelector('.tab[data-tab="q"]').click();
+    if (document.querySelector('.tab[aria-selected="true"]').hidden) document.querySelector('.tab[data-tab="q"]').click();
     lastRun = null; renderChat();
     outEl.innerHTML = '<span class="dim">Nothing yet.</span>';
     statusEl.textContent = "Press Run to run your code."; statusEl.className = "status";

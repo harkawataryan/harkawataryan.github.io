@@ -757,6 +757,16 @@ def main():
                 p["group"] = label
                 p["company"] = company
                 probs.append(p)
+    for p in probs:   # no header comments in any starter
+        st = dict(p["starters"])
+        for lg, src in st.items():
+            lines = src.split("\n")
+            while lines and (lines[0].startswith("//") or lines[0].startswith("#")):
+                lines.pop(0)
+            while lines and lines[0].strip() == "":
+                lines.pop(0)
+            st[lg] = "\n".join(lines)
+        p["starters"] = st
     ids = [p["id"] for p in probs]
     assert len(ids) == len(set(ids)), "duplicate ids"
     data = {"problems": probs}
